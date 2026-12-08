@@ -78,4 +78,6 @@ $(FUZZERS): all
           $(LIBPNG_LIBS) \
           $(LIBTIFF_LIBS) \
           $(LIBWEBP_LIBS) \
+          $(LIBWEBPMUX_LIBS) \
+          $(ZLIB_LIBS) \
           -o $@
