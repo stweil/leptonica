@@ -56,6 +56,7 @@ int main(int    argc,
          char **argv)
 {
 l_int32       i, j, sizex, sizey, bias;
+l_uint32      val;
 FPIX         *fpixv, *fpixrv;
 L_KERNEL     *kel1, *kel2, *kel3x, *kel3y;
 PIX          *pixs, *pixacc, *pixg, *pixt, *pixd;
@@ -260,6 +261,30 @@ L_REGPARAMS  *rp;
     regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 21 */
     pixDestroy(&pix2);
     pixDestroy(&pixacc);
+    pixDestroy(&pix1);
+    pixDestroy(&pixs);
+
+        /* A kernel that is too large for the tile is reduced so that
+         * it fits.  It was reduced too little before, so that no pixel
+         * was computed and the returned image was all 0. */
+    pixs = pixCreate(10, 10, 8);
+    pixSetAllArbitrary(pixs, 100);
+    pix1 = pixBlockconvGrayTile(pixs, NULL, 5, 5);
+    pixGetPixel(pix1, 4, 4, &val);
+    regTestCompareValues(rp, 100, val, 0.0);  /* 22 */
+    pixDestroy(&pix1);
+    pix1 = pixBlockconvGrayTile(pixs, NULL, 5, 5);
+    pix2 = pixBlockconvGrayTile(pixs, NULL, 3, 3);
+    regTestComparePix(rp, pix1, pix2);  /* 23 */
+    pixDestroy(&pix1);
+    pixDestroy(&pix2);
+    pixDestroy(&pixs);
+
+        /* No kernel fits in a tile which is less than 5 pixels wide */
+    pixs = pixCreate(4, 10, 8);
+    pixSetAllArbitrary(pixs, 100);
+    pix1 = pixBlockconvGrayTile(pixs, NULL, 5, 5);
+    regTestComparePix(rp, pixs, pix1);  /* 24 */
     pixDestroy(&pix1);
     pixDestroy(&pixs);
 

@@ -844,9 +844,10 @@ PIXTILING  *pt;
  *          The returned pix has these stripped off; they are only used
  *          for computation.
  *      (3) Returns a copy if either wc or hc are 0.
- *      (4) Require that w > 2 * wc + 3 and h > 2 * hc + 3,
+ *      (4) Require that w >= 2 * wc + 3 and h >= 2 * hc + 3,
  *          where (w,h) are the dimensions of pixs.  Attempt to
- *          reduce the kernel size if necessary.
+ *          reduce the kernel size if necessary.  Returns a copy
+ *          if w or h is less than 5, where no kernel fits.
  *      (5) The input accum pix must have the size of pixs; NULL is
  *          returned if it does not.
  * </pre>
@@ -873,10 +874,10 @@ PIX       *pixt, *pixd;
     if (w < 2 * wc + 3 || h < 2 * hc + 3) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
-        wc = L_MIN(wc, (w - 1) / 2);
-        hc = L_MIN(hc, (h - 1) / 2);
+        wc = L_MIN(wc, (w - 3) / 2);
+        hc = L_MIN(hc, (h - 3) / 2);
     }
-    if (wc == 0 || hc == 0)
+    if (wc <= 0 || hc <= 0)
         return pixCopy(NULL, pixs);
     wd = w - 2 * wc;
     hd = h - 2 * hc;
