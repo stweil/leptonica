@@ -8,6 +8,9 @@ on:
       - '**.h'
       - '**/CMakeLists.txt'
       - 'cmake/**'
+      # Templates which the CMake build uses outside of cmake/.
+      - 'lept.pc.cmake'
+      - 'src/endianness.h.in'
       # A positive path list also allows triggering on this workflow
       # file itself, which is not possible with paths-ignore.
       - '.github/workflows/cmake-win64.yml'
@@ -39,9 +42,14 @@ jobs:
       - name: Setup Installation Location
         run: |
              mkdir ${{env.ILOC}}
-      - name: Uninstall Perl
+      - name: Hide Strawberry Perl
         run: |
-             choco uninstall strawberryperl
+             # Strawberry Perl comes with its own MinGW-w64 toolchain,
+             # pkg-config and libraries in C:/Strawberry/c, which CMake finds
+             # by PATH and which caused trouble for the libtiff build.
+             # Renaming its directory hides them and is much faster than
+             # uninstalling the package.
+             Rename-Item -Path C:/Strawberry -NewName Strawberry.hidden
 
       - name: Build and Install zlib-ng
         run: |
@@ -171,14 +179,23 @@ jobs:
         run: |
              $ErrorActionPreference = 'Stop'
              $PSNativeCommandUseErrorActionPreference = $true
-             cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DSW_BUILD=OFF -DBUILD_PROG=OFF -DBUILD_SHARED_LIBS=ON -DBUILD_PROG=ON
+             cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DSW_BUILD=OFF -DBUILD_SHARED_LIBS=ON -DBUILD_PROG=ON -DSTRICT_CONF=ON
              cmake --build build --config Release --target install
 
       - name: Test leptonica
         run: |
              $ErrorActionPreference = 'Stop'
              $PSNativeCommandUseErrorActionPreference = $true
-             & "${env:ILOC}/bin/fileinfo" "${env:GITHUB_WORKSPACE}/prog/test-rgb.png"
+             $image = "${env:GITHUB_WORKSPACE}/prog/test-rgb.png"
+             & "${env:ILOC}/bin/fileinfo" $image
+             # Write the image with each optional library and read it back.
+             # Reading fails if the library is missing or does not work.
+             $formats = [ordered]@{ JPEG = 'jpg'; TIFF = 'tif'; GIF = 'gif'; WEBP = 'webp'; JP2 = 'jp2' }
+             foreach ($format in $formats.Keys) {
+               $converted = "${env:RUNNER_TEMP}/test-rgb.$($formats[$format])"
+               & "${env:ILOC}/bin/convertformat" $image $converted $format
+               & "${env:ILOC}/bin/convertformat" $converted "${env:RUNNER_TEMP}/test-$format.png"
+             }
 
       - name: Remove not needed tools
         run: |

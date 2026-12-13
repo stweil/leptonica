@@ -100,6 +100,9 @@ if(NOT SW_BUILD)
   if(ENABLE_WEBP)
     find_package(WebP ${MINIMUM_WEBPMUX_VERSION} CONFIG)
     if(NOT TARGET WebP::webp)
+      # A WebP config file without imported targets is not used. WebP counts
+      # as found only if the search below finds the headers and the library.
+      set(WebP_FOUND 0)
       find_path(WebP_INCLUDE_DIR NAMES webp/decode.h)
       find_path(WebP_MUX_INCLUDE_DIR NAMES webp/mux.h)
       find_library(WebP_LIBRARY NAMES webp)
@@ -129,13 +132,10 @@ if(NOT SW_BUILD)
         set(HAVE_LIBWEBP_ANIM 1)
       endif()
       if(NOT TARGET WebP::webp)
-        # Include directories are only known from the find_path() calls
-        # above when WebP is not found via its CMake config files. With
-        # CMake-config WebP they are provided by the imported targets,
-        # and WebP_INCLUDE_DIR/WebP_MUX_INCLUDE_DIR may still hold stale
-        # cache values ("NOTFOUND") from a failed or partial configure.
+        # The include directories come from the find_path() calls above.
+        # The imported targets provide them when WebP was found with its
+        # CMake config files.
         include_directories(${WebP_INCLUDE_DIR})
-        include_directories(${WebP_MUX_INCLUDE_DIR})
       endif()
       message(STATUS "Found WebP: ${WebP_LIBRARIES} (${WebP_VERSION})")
     else()
