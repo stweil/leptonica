@@ -90,6 +90,8 @@
  *      (1) The returned fpixa has %nlevels of fpix, each containing
  *          the mean values at its level.  Level 0 has a
  *          single value; level 1 has 4 values; level 2 has 16; etc.
+ *      (2) The mean accumulator, if given, must be 32 bpp and have
+ *          the size of pixs; it is an error if it does not.
  * </pre>
  */
 l_ok
@@ -98,7 +100,7 @@ pixQuadtreeMean(PIX     *pixs,
                 PIX     *pix_ma,
                 FPIXA  **pfpixa)
 {
-l_int32    i, j, w, h, size, n;
+l_int32    i, j, w, h, wa, ha, da, size, n;
 l_float32  val;
 BOX       *box;
 BOXA      *boxa;
@@ -114,6 +116,13 @@ PIX       *pix_mac;
     pixGetDimensions(pixs, &w, &h, NULL);
     if (nlevels > quadtreeMaxLevels(w, h))
         return ERROR_INT("nlevels too large for image", __func__, 1);
+    if (pix_ma) {
+        pixGetDimensions(pix_ma, &wa, &ha, &da);
+        if (da != 32)
+            return ERROR_INT("pix_ma not 32 bpp", __func__, 1);
+        if (wa != w || ha != h)
+            return ERROR_INT("pix_ma not the size of pixs", __func__, 1);
+    }
 
     if (!pix_ma)
         pix_mac = pixBlockconvAccum(pixs);
@@ -165,6 +174,9 @@ PIX       *pix_mac;
  *      (1) The returned fpixav and fpixarv have %nlevels of fpix,
  *          each containing at the respective levels the variance
  *          and root variance values.
+ *      (2) The mean accumulator, if given, must be 32 bpp, and both
+ *          accumulators, if given, must have the size of pixs; it is
+ *          an error if they do not.
  * </pre>
  */
 l_ok
@@ -175,7 +187,7 @@ pixQuadtreeVariance(PIX     *pixs,
                     FPIXA  **pfpixa_v,
                     FPIXA  **pfpixa_rv)
 {
-l_int32    i, j, w, h, size, n;
+l_int32    i, j, w, h, wa, ha, da, size, n;
 l_float32  var, rvar;
 BOX       *box;
 BOXA      *boxa;
@@ -193,6 +205,18 @@ DPIX      *dpix_msac;  /* msa clone */
     pixGetDimensions(pixs, &w, &h, NULL);
     if (nlevels > quadtreeMaxLevels(w, h))
         return ERROR_INT("nlevels too large for image", __func__, 1);
+    if (pix_ma) {
+        pixGetDimensions(pix_ma, &wa, &ha, &da);
+        if (da != 32)
+            return ERROR_INT("pix_ma not 32 bpp", __func__, 1);
+        if (wa != w || ha != h)
+            return ERROR_INT("pix_ma not the size of pixs", __func__, 1);
+    }
+    if (dpix_msa) {
+        dpixGetDimensions(dpix_msa, &wa, &ha);
+        if (wa != w || ha != h)
+            return ERROR_INT("dpix_msa not the size of pixs", __func__, 1);
+    }
 
     if (!pix_ma)
         pix_mac = pixBlockconvAccum(pixs);
@@ -259,6 +283,8 @@ DPIX      *dpix_msac;  /* msa clone */
  *      (1) This function is intended to be used for many rectangles
  *          on the same image.  It can find the mean within a
  *          rectangle in O(1), independent of the size of the rectangle.
+ *      (2) The mean accumulator must be 32 bpp and have the size
+ *          of pixs; it is an error if it does not.
  * </pre>
  */
 l_ok
@@ -267,7 +293,7 @@ pixMeanInRectangle(PIX        *pixs,
                    PIX        *pixma,
                    l_float32  *pval)
 {
-l_int32    w, h, bx, by, bw, bh;
+l_int32    w, h, wa, ha, da, bx, by, bw, bh;
 l_uint32   val00, val01, val10, val11;
 l_float32  norm;
 BOX       *boxc;
@@ -281,9 +307,14 @@ BOX       *boxc;
         return ERROR_INT("box not defined", __func__, 1);
     if (!pixma)
         return ERROR_INT("pixma not defined", __func__, 1);
+    pixGetDimensions(pixs, &w, &h, NULL);
+    pixGetDimensions(pixma, &wa, &ha, &da);
+    if (da != 32)
+        return ERROR_INT("pixma not 32 bpp", __func__, 1);
+    if (wa != w || ha != h)
+        return ERROR_INT("pixma not the size of pixs", __func__, 1);
 
         /* Clip rectangle to image */
-    pixGetDimensions(pixs, &w, &h, NULL);
     boxc = boxClipToRectangle(box, w, h);
     boxGetGeometry(boxc, &bx, &by, &bw, &bh);
     boxDestroy(&boxc);
@@ -333,6 +364,8 @@ BOX       *boxc;
  *          on the same image.  It can find the variance and/or the
  *          square root of the variance within a rectangle in O(1),
  *          independent of the size of the rectangle.
+ *      (2) The mean accumulator must be 32 bpp, and both accumulators
+ *          must have the size of pixs; it is an error if they do not.
  * </pre>
  */
 l_ok
@@ -343,7 +376,7 @@ pixVarianceInRectangle(PIX        *pixs,
                        l_float32  *pvar,
                        l_float32  *prvar)
 {
-l_int32    w, h, bx, by, bw, bh;
+l_int32    w, h, wa, ha, da, bx, by, bw, bh;
 l_uint32   val00, val01, val10, val11;
 l_float64  dval00, dval01, dval10, dval11, mval, msval, var, norm;
 BOX       *boxc;
@@ -360,9 +393,17 @@ BOX       *boxc;
         return ERROR_INT("pix_ma not defined", __func__, 1);
     if (!dpix_msa)
         return ERROR_INT("dpix_msa not defined", __func__, 1);
+    pixGetDimensions(pixs, &w, &h, NULL);
+    pixGetDimensions(pix_ma, &wa, &ha, &da);
+    if (da != 32)
+        return ERROR_INT("pix_ma not 32 bpp", __func__, 1);
+    if (wa != w || ha != h)
+        return ERROR_INT("pix_ma not the size of pixs", __func__, 1);
+    dpixGetDimensions(dpix_msa, &wa, &ha);
+    if (wa != w || ha != h)
+        return ERROR_INT("dpix_msa not the size of pixs", __func__, 1);
 
         /* Clip rectangle to image */
-    pixGetDimensions(pixs, &w, &h, NULL);
     boxc = boxClipToRectangle(box, w, h);
     boxGetGeometry(boxc, &bx, &by, &bw, &bh);
     boxDestroy(&boxc);

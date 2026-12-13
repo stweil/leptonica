@@ -45,7 +45,10 @@ l_float32     val1, val2;
 l_float32     val00, val10, val01, val11, valc00, valc10, valc01, valc11;
 size_t        size;
 PIX          *pixs, *pixg, *pix1, *pix2, *pix3, *pix4, *pix5;
+DPIX         *dpix, *dpix2;
+FPIX         *fpix1, *fpix2;
 FPIXA        *fpixam, *fpixav, *fpixarv;
+BOX          *box;
 BOXAA        *baa;
 L_REGPARAMS  *rp;
 
@@ -107,6 +110,63 @@ L_REGPARAMS  *rp;
     pixDisplayWithTitle(pix5, 800, 400, NULL, rp->display);
     pixDestroy(&pix4);
     pixDestroy(&pix5);
+
+        /* An accumulator that is not the size of the image is rejected.
+         * The statistics were computed from it before, with wrong
+         * results and without an error. */
+    pixGetDimensions(pixg, &w, &h, NULL);
+    box = boxCreate(0, 0, w / 2, h / 2);
+    pix1 = pixClipRectangle(pixg, box, NULL);
+    pix2 = pixBlockconvAccum(pix1);
+    dpix = pixMeanSquareAccum(pix1);
+    pix3 = pixBlockconvAccum(pixg);
+    dpix2 = pixMeanSquareAccum(pixg);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* These error messages are intentional               *\n");
+    error = pixQuadtreeMean(pixg, 4, pix2, &fpixav);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 7 */
+    regTestCompareValues(rp, 1, (fpixav == NULL) ? 1 : 0, 0.0);  /* 8 */
+    error = pixQuadtreeVariance(pixg, 4, pix2, dpix2, &fpixav, NULL);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 9 */
+    error = pixQuadtreeVariance(pixg, 4, pix3, dpix, &fpixav, NULL);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 10 */
+    error = pixMeanInRectangle(pixg, box, pix2, &val1);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 11 */
+    error = pixVarianceInRectangle(pixg, box, pix2, dpix2, &val1, NULL);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 12 */
+    error = pixVarianceInRectangle(pixg, box, pix3, dpix, &val1, NULL);
+    regTestCompareValues(rp, 1, error, 0.0);  /* 13 */
+    error = pixMeanInRectangle(pixg, box, pixg, &val1);  /* not 32 bpp */
+    regTestCompareValues(rp, 1, error, 0.0);  /* 14 */
+    lept_stderr("******************************************************\n");
+
+        /* Accumulators of the right size give the same result as
+         * accumulators made by the function */
+    error = pixQuadtreeMean(pixg, 8, pix3, &fpixav);
+    regTestCompareValues(rp, 0, error, 0.0);  /* 15 */
+    error = FALSE;
+    for (i = 0; i < 8; i++) {
+        fpix1 = fpixaGetFPix(fpixam, i, L_CLONE);
+        fpix2 = fpixaGetFPix(fpixav, i, L_CLONE);
+        fpixGetDimensions(fpix1, &w, &h);
+        for (j = 0; j < w * h; j++) {
+            fpixGetPixel(fpix1, j % w, j / w, &val1);
+            fpixGetPixel(fpix2, j % w, j / w, &val2);
+            if (val1 != val2) error = TRUE;
+        }
+        fpixDestroy(&fpix1);
+        fpixDestroy(&fpix2);
+    }
+    regTestCompareValues(rp, 0, error, 0.0);  /* 16 */
+    fpixaDestroy(&fpixav);
+    error = pixVarianceInRectangle(pixg, box, pix3, dpix2, &val1, NULL);
+    regTestCompareValues(rp, 0, error, 0.0);  /* 17 */
+    boxDestroy(&box);
+    pixDestroy(&pix1);
+    pixDestroy(&pix2);
+    pixDestroy(&pix3);
+    dpixDestroy(&dpix);
+    dpixDestroy(&dpix2);
     pixDestroy(&pixg);
 
         /* Test quadtree parent/child access */
@@ -119,7 +179,7 @@ L_REGPARAMS  *rp;
             if (val1 != val2) error = TRUE;
         }
     }
-    regTestCompareValues(rp, 0, error, 0.0);  /* 7 */
+    regTestCompareValues(rp, 0, error, 0.0);  /* 18 */
     error = FALSE;
     for (i = 0; i < w; i++) {
         for (j = 0; j < h; j++) {
@@ -134,7 +194,7 @@ L_REGPARAMS  *rp;
                 error = TRUE;
         }
     }
-    regTestCompareValues(rp, 0, error, 0.0);  /* 8 */
+    regTestCompareValues(rp, 0, error, 0.0);  /* 19 */
     fpixaDestroy(&fpixam);
 
     return regTestCleanup(rp);
