@@ -418,6 +418,15 @@ l_int32       result;
 GifFileType  *gif;
 L_BBUFFER    *buffer;
 
+    if (!pdata)
+        return ERROR_INT("&data not defined", __func__, 1 );
+    *pdata = NULL;
+    if (!psize)
+        return ERROR_INT("&size not defined", __func__, 1 );
+    *psize = 0;
+    if (!pix)
+        return ERROR_INT("&pix not defined", __func__, 1 );
+
         /* 5.1+ and not 5.1.2 */
 #if (GIFLIB_MAJOR < 5 || (GIFLIB_MAJOR == 5 && GIFLIB_MINOR == 0))
     L_ERROR("Require giflib-5.1 or later\n", __func__);
@@ -427,15 +436,6 @@ L_BBUFFER    *buffer;
     L_ERROR("Can't use giflib-5.1.2; suggest 5.1.3 or later\n", __func__);
     return 1;
 #endif  /* 5.1.2 */
-
-    if (!pdata)
-        return ERROR_INT("&data not defined", __func__, 1 );
-    *pdata = NULL;
-    if (!psize)
-        return ERROR_INT("&size not defined", __func__, 1 );
-    *psize = 0;
-    if (!pix)
-        return ERROR_INT("&pix not defined", __func__, 1 );
 
     if ((buffer = bbufferCreate(NULL, 0)) == NULL)
         return ERROR_INT("failed to create buffer", __func__, 1);
