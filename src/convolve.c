@@ -1521,6 +1521,9 @@ PIX     *pixt, *pixd;
  *          factor that is greater than one, so that all results
  *          are normalized by the number of participating pixels
  *          within the block.
+ *      (6) If either wc or hc is 0, also after the reduction of (4),
+ *          there is no block sum: a 1 bpp copy of pixs is returned,
+ *          not an 8 bpp pix.
  * </pre>
  */
 PIX *
